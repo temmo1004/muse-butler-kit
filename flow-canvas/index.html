@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muse 流程畫布｜留言自動私訊</title>
+<style>
+:root{
+  --bg:#fffdf7;--surface:#fff;--ink:#1b2421;--sub:#4e5c57;--line:#e3dccb;--field:#bdb5a3;
+  --mint:#0b8a64;--mint-bg:#ebfbf3;--mint-ink:#085c42;
+  --sky:#2563eb;--sky-bg:#eef6ff;
+  --rose:#d01f63;--rose-bg:#fff0f5;--rose-ink:#9d174d;
+  --sun:#c79100;--sun-bg:#fff8e1;--sun-ink:#6b4600;
+  --violet:#6b5b95;--violet-bg:#f5f2fb;
+  --coral:#c93b1d;--coral-hover:#a92f14;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.65 "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+.wrap{max-width:1200px;margin:0 auto;padding:16px}
+@media(min-width:760px){.wrap{padding:28px 24px}}
+h1{font-size:24px;line-height:1.3;margin:0 0 6px}
+h2{font-size:18px;line-height:1.4;margin:0 0 12px}
+.lead{color:var(--sub);margin:0 0 14px}
+.hint{color:var(--sub);font-size:14px;margin:8px 0 0}
+.label{font-weight:700;color:var(--sub)}
+.tpl-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+
+.btn{min-height:44px;min-width:44px;padding:8px 16px;border:2px solid var(--ink);border-radius:14px;background:#fff;color:var(--ink);font-family:inherit;font-size:15px;font-weight:700;line-height:1.2;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;text-align:center}
+.btn:hover{background:#f3efe4}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--coral);border-color:var(--coral);color:#fff}
+.btn.primary:hover{background:var(--coral-hover)}
+.btn.danger{color:var(--rose-ink);border-color:var(--rose-ink)}
+a.btn[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+
+.layout{display:grid;gap:16px;margin-top:16px}
+@media(min-width:960px){.layout{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}.wide{grid-column:1/-1}}
+.panel{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:16px;min-width:0}
+
+/* 流程節點 */
+.flow{display:flex;flex-direction:column}
+.node{width:100%;min-height:56px;display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:10px 14px;border:2px solid;border-radius:16px;background:#fff;color:var(--ink);font-family:inherit;text-align:left;cursor:pointer}
+.node[aria-pressed=true]{border-width:4px;padding:8px 12px}
+.num{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:900;color:#fff;flex-shrink:0;background:var(--ink)}
+.nbody{display:flex;flex-direction:column;min-width:0;flex:1 1 180px}
+.nname{font-weight:900}
+.nsum{color:var(--sub);font-size:14px;overflow-wrap:anywhere}
+.n-trig{border-color:var(--mint);background:var(--mint-bg)} .n-trig .num{background:var(--mint)}
+.n-cap{border-color:var(--sun);background:var(--sun-bg)} .n-cap .num{background:var(--sun-ink)}
+.n-dm{border-color:var(--sky);background:var(--sky-bg)} .n-dm .num{background:var(--sky)}
+.n-rep{border-color:var(--rose);background:var(--rose-bg)} .n-rep .num{background:var(--rose)}
+.n-full{border-color:var(--violet);background:var(--violet-bg);border-style:dashed} .n-full .num{background:var(--violet)}
+.arrow{text-align:center;color:var(--sub);font-size:20px;line-height:1.3;padding:2px 0}
+.badge{font-size:13px;font-weight:900;padding:2px 10px;border-radius:999px;background:#fff;border:2px solid var(--rose);color:var(--rose-ink)}
+.badge.on{border-color:var(--ink);color:var(--ink)}
+
+/* 編輯區 */
+label{display:block;font-weight:700;margin:14px 0 6px}
+input:not([type=checkbox]),textarea,select{width:100%;min-height:44px;font-family:inherit;font-size:16px;font-weight:400;padding:9px 12px;border:2px solid var(--field);border-radius:12px;background:#fff;color:var(--ink)}
+textarea{resize:vertical;line-height:1.5}
+.check{display:flex;align-items:center;gap:10px;font-weight:700;margin:0 0 10px;min-height:44px}
+.check input{width:24px;height:24px;flex-shrink:0;margin:0}
+.row-inline{display:flex;gap:8px}
+.row-inline input{flex:1;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px}
+.kw{display:inline-flex;align-items:center;gap:2px;padding:0 4px 0 12px;min-height:44px;border-radius:999px;background:var(--mint-bg);border:2px solid var(--mint);font-weight:700;overflow-wrap:anywhere}
+.icon{min-width:44px;min-height:44px;border:0;background:none;font-family:inherit;font-size:22px;font-weight:900;color:var(--ink);cursor:pointer;border-radius:999px}
+.items{margin-bottom:10px}
+.item{display:flex;flex-direction:column;gap:6px;padding:10px;border:2px solid var(--line);border-radius:14px;background:#fff;margin-bottom:8px}
+.item.dragging{border-color:var(--rose);background:var(--rose-bg)}
+.item-top{display:flex;gap:8px;align-items:stretch;min-width:0}
+.item textarea{flex:1;min-width:0}
+.handle{min-width:44px;min-height:44px;border:2px solid var(--field);border-radius:12px;background:#f7f4ec;color:var(--sub);font-family:inherit;font-size:20px;cursor:grab;touch-action:none;flex-shrink:0}
+.item-acts{display:flex;flex-wrap:wrap;gap:6px}
+.item-acts .btn{padding:6px 12px;font-size:14px}
+
+/* 模擬、檢查、交付 */
+.sim-out{margin-top:10px;padding:12px;border-radius:14px;background:var(--sky-bg);border:2px solid var(--sky);font-size:15px;overflow-wrap:anywhere}
+.checks{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.checks li{padding:8px 12px;border-radius:12px;font-size:15px;overflow-wrap:anywhere}
+.ok{background:var(--mint-bg);border:2px solid var(--mint);color:var(--mint-ink)}
+.err{background:var(--rose-bg);border:2px solid var(--rose);color:var(--rose-ink)}
+.warn{background:var(--sun-bg);border:2px solid var(--sun);color:var(--sun-ink)}
+.deliver{display:flex;flex-wrap:wrap;gap:8px}
+.note{color:var(--sub);font-size:15px;margin:10px 0 4px}
+.status{min-height:26px;font-weight:700;color:var(--mint-ink);margin:4px 0 8px;overflow-wrap:anywhere}
+pre{margin:0;padding:12px;background:#f7f4ec;border:2px solid var(--line);border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;font:14px/1.5 ui-monospace,Menlo,monospace}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>留言自動私訊｜流程畫布</h1>
+    <p class="lead">點步驟卡片來改內容；公開回覆可以拖拉換順序。改好後交給 Muse 執行，或下載 campaign.json。</p>
+    <div class="tpl-row" role="group" aria-label="套用範本">
+      <span class="label">範本（會取代目前內容）：</span>
+      <button class="btn" data-tpl="0">IG 留言領懶人包</button>
+      <button class="btn" data-tpl="1">活動報名領連結</button>
+      <button class="btn" data-tpl="2">商品問價引導</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel" aria-labelledby="h-flow">
+      <h2 id="h-flow">流程</h2>
+      <div class="flow" id="flow"></div>
+      <p class="hint">順序：留言 → 每日上限 → 私訊 → 公開回覆 → 額滿回覆。</p>
+    </section>
+
+    <section class="panel" aria-labelledby="h-edit">
+      <h2 id="h-edit">編輯：<span id="edit-name"></span></h2>
+      <div id="edit"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-sim">
+      <h2 id="h-sim">模擬一則留言</h2>
+      <label for="sim-text">留言內容</label>
+      <input id="sim-text" value="懶人包！">
+      <label class="check"><input type="checkbox" id="sim-full"> 模擬今天已經額滿</label>
+      <div class="sim-out" id="sim-out" aria-live="polite"></div>
+      <p class="hint">這是畫布內的預覽；實際結果以 flow.py 為準。</p>
+    </section>
+
+    <section class="panel" aria-labelledby="h-check">
+      <h2 id="h-check">欄位檢查</h2>
+      <ul class="checks" id="checks"></ul>
+    </section>
+
+    <section class="panel wide" aria-labelledby="h-out">
+      <h2 id="h-out">交付</h2>
+      <div class="deliver">
+        <a class="btn primary" id="muse" target="_blank" rel="noopener">一鍵交給 Muse 執行</a>
+        <button class="btn" id="copy-full" hidden>複製完整指令</button>
+        <button class="btn" id="copy-json">複製 JSON</button>
+        <button class="btn" id="dl">下載 campaign.json</button>
+      </div>
+      <p class="note" id="muse-note"></p>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+      <pre id="json"></pre>
+    </section>
+  </main>
+</div>
+
+<script>
+const MUSE = 'https://muse.ai/thread/new?prompt=';
+const LIMIT = 1800;
+const SHORT = '請幫我套用剛複製到剪貼簿的「留言自動私訊」活動指令（請先在這裡貼上，再送出）。';
+const NODES = [
+  {id:'trig', name:'觸發關鍵字'},
+  {id:'cap',  name:'每日上限守門'},
+  {id:'dm',   name:'私訊送出'},
+  {id:'rep',  name:'公開回覆輪換'},
+  {id:'full', name:'額滿回覆'},
+];
+const TITLES = {trig:'1 · 觸發關鍵字', cap:'2 · 每日上限守門', dm:'3 · 私訊送出', rep:'4 · 公開回覆輪換', full:'5 · 額滿回覆'};
+const TPL = [
+  {keywords:['懶人包'], match:'exact',
+   dm:'嗨！懶人包在這裡，請點連結領取：【貼上你的連結】',
+   reply_ok:['已私訊你囉！請看私訊收件匣～','懶人包傳給你了，記得看私訊 📩','私訊寄給你囉，請查收！'],
+   reply_full:['今天私訊額滿了，明天一早自動補寄給你！'], daily_cap:25, on:true},
+  {keywords:['報名'], match:'exact',
+   dm:'報名成功！報名連結在這裡：【貼上你的連結】',
+   reply_ok:['報名連結已私訊你，請查收～'],
+   reply_full:['名額今天滿了，已幫你排隊，有名額會自動私訊你。'], daily_cap:20, on:true},
+  {keywords:['價格','多少錢'], match:'contains',
+   dm:'謝謝詢問！價格與購買方式在這裡：【貼上你的連結】',
+   reply_ok:['價格已私訊你囉！','詳細資訊傳到你的私訊了 😊'],
+   reply_full:['今天詢問的人太多，已排隊，稍後私訊回覆你。'], daily_cap:30, on:true},
+];
+
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const say = (m) => { $('#status').textContent = m; };
+
+let camp = Object.assign(clone(TPL[0]), {own_ids:'', only_ids:'', skip_ids:''});
+let sel = 'trig';
+let drag = null;
+let curLong = false, curFull = '';
+
+/* ---- 資料：畫面狀態 → flow.py 格式 ---- */
+const ids = (s) => s.split(/[\s,，、;；]+/).filter(Boolean);
+function build(){
+  return {
+    keywords: camp.keywords.map(s => s.trim()).filter(Boolean),
+    match: camp.match,
+    dm: camp.dm.trim(),
+    reply_ok: camp.reply_ok.map(s => s.trim()),
+    reply_full: camp.reply_full.map(s => s.trim()),
+    own_ids: ids(camp.own_ids), only_ids: ids(camp.only_ids), skip_ids: ids(camp.skip_ids),
+    daily_cap: Number(String(camp.daily_cap).trim()),
+    on: !!camp.on,
+  };
+}
+
+function validate(o){
+  const errs = [], warns = [];
+  if (!o.keywords.length) errs.push({node:'trig', msg:'至少要有 1 個關鍵字'});
+  if (!o.dm) errs.push({node:'dm', msg:'私訊內容不能是空的'});
+  else if (o.dm.includes('【')) warns.push({node:'dm', msg:'私訊裡還有【…】字樣，請換成真的連結或文字'});
+  else if (!/https?:\/\//.test(o.dm)) warns.push({node:'dm', msg:'私訊裡沒有網址；要讓客人點連結，請貼上網址'});
+  if (!Number.isInteger(o.daily_cap) || o.daily_cap < 1 || o.daily_cap > 200) errs.push({node:'cap', msg:'每日上限要是 1～200 的整數'});
+  if (o.reply_ok.length < 1) errs.push({node:'rep', msg:'公開回覆至少要 1 句'});
+  if (o.reply_ok.length > 3) errs.push({node:'rep', msg:'公開回覆最多 3 句'});
+  if (o.reply_ok.some(s => !s)) errs.push({node:'rep', msg:'有一句公開回覆是空的'});
+  if (o.reply_full.length > 3) errs.push({node:'full', msg:'額滿回覆最多 3 句'});
+  if (o.reply_full.some(s => !s)) errs.push({node:'full', msg:'額滿回覆有一句是空的'});
+  const atIds = [...o.own_ids, ...o.only_ids, ...o.skip_ids].filter(x => /[@＠]/.test(x));
+  if (atIds.length) errs.push({node:'cap', msg:`名單裡有 @ 開頭的項目：${atIds.slice(0, 3).join('、')}。請填留言資料裡的 author_id，不要加 @`});
+  if (!o.own_ids.length) warns.push({node:'cap', msg:'沒填自己的帳號 ID：你自己的留言也會被私訊'});
+  if (!o.only_ids.length) warns.push({node:'cap', msg:'沒填測試名單（只處理這些人）：會對所有人開跑。第一輪請先填測試帳號'});
+  return {errs, warns};
+}
+
+/* ---- 命中判斷：照 flow.py 的 hit()，給畫布內預覽用 ---- */
+const ZW = /[\u200b\u200c\u200d\u2060\ufeff\ufe0f]/g;
+const SOFT = /^[\p{P}\p{S}\p{M}]$/u;
+function norm(s){ return s.normalize('NFKC').replace(ZW, '').replace(/\s+/g, '').toLowerCase(); }
+function hit(o, text){
+  const t = norm(text);
+  const ks = o.keywords.map(norm).filter(Boolean);
+  if (o.match === 'contains') return ks.some(k => t.includes(k));
+  const T = Array.from(t);
+  const soft = (arr) => arr.every(c => SOFT.test(c));
+  return ks.some(k => {
+    const K = Array.from(k), kl = K.length;
+    for (let n = 0; n + kl <= T.length; n++) {
+      if (T.slice(n, n + kl).join('') === k && soft(T.slice(0, n)) && soft(T.slice(n + kl))) return true;
+    }
+    return false;
+  });
+}
+
+function simulate(o, text, full){
+  if (!o.on) return ['活動暫停中：不收新留言，也不私訊或回覆。'];
+  if (!hit(o, text)) return ['不命中關鍵字：什麼都不做（不私訊、不回覆）。'];
+  if (full) return ['命中，但今天已額滿 → 不私訊，排隊等明天。',
+    '公開回覆（額滿版）：' + (o.reply_full.length ? `「${o.reply_full[0]}」` : '（沒有額滿回覆，只排隊）')];
+  return ['命中 → 私訊：「' + (o.dm || '（還沒寫）') + '」',
+    '公開回覆：「' + (o.reply_ok[0] || '（空白）') + '」這是第 1 則；之後依序輪流第 2、3 句。'];
+}
+
+/* ---- 畫面 ---- */
+function summary(id, o){
+  switch (id) {
+    case 'trig': return `${o.keywords.length} 個關鍵字 · ${o.match === 'contains' ? '句中含有就算' : '整句相符'}`;
+    case 'cap':  return `每天最多 ${Number.isFinite(o.daily_cap) ? o.daily_cap : '（未填）'} 則${o.on ? '' : ' · 已暫停'}`;
+    case 'dm':   return o.dm ? `「${o.dm.slice(0, 24)}${o.dm.length > 24 ? '…' : ''}」` : '還沒寫私訊內容';
+    case 'rep':  return `${o.reply_ok.length} 句，依序輪流回覆`;
+    case 'full': return o.reply_full.length ? `${o.reply_full.length} 句，額滿時才用` : '沒填：額滿只排隊，不回覆';
+  }
+}
+
+function renderFlow(o, errs){
+  $('#flow').innerHTML = NODES.map((n, i) => {
+    const bad = errs.some(e => e.node === n.id);
+    return `<div>` +
+      `<button class="node n-${n.id}" data-node="${n.id}" aria-pressed="${sel === n.id}">` +
+        `<span class="num" aria-hidden="true">${i + 1}</span>` +
+        `<span class="nbody"><span class="nname">${n.name}</span><span class="nsum">${esc(summary(n.id, o))}</span></span>` +
+        (bad ? '<span class="badge">⚠ 要修正</span>' : '') +
+        (sel === n.id ? '<span class="badge on">編輯中</span>' : '') +
+      `</button>` +
+      (i < NODES.length - 1 ? '<div class="arrow" aria-hidden="true">↓</div>' : '') +
+    `</div>`;
+  }).join('');
+}
+
+function itemHTML(L, v, i, n){
+  return `<div class="item" data-list="${L}">` +
+    `<div class="item-top">` +
+      `<button class="handle" aria-label="拖拉排序：第 ${i + 1} 句" title="按住拖拉">⠿</button>` +
+      `<textarea rows="2" data-field="${L}" data-i="${i}" aria-label="第 ${i + 1} 句">${esc(v)}</textarea>` +
+    `</div>` +
+    `<div class="item-acts">` +
+      `<button class="btn" data-act="up" data-list="${L}" data-i="${i}"${i === 0 ? ' disabled' : ''}>上移</button>` +
+      `<button class="btn" data-act="down" data-list="${L}" data-i="${i}"${i === n - 1 ? ' disabled' : ''}>下移</button>` +
+      `<button class="btn danger" data-act="del-rep" data-list="${L}" data-i="${i}">刪除</button>` +
+    `</div></div>`;
+}
+
+function renderEditor(){
+  $('#edit-name').textContent = TITLES[sel];
+  let h = '';
+  if (sel === 'trig') {
+    const chips = camp.keywords.map((k, i) =>
+      `<span class="kw">${esc(k)}<button class="icon" data-act="del-kw" data-i="${i}" aria-label="刪除關鍵字 ${esc(k)}">×</button></span>`).join('');
+    h = `<div class="chips">${chips || '<span class="hint">還沒有關鍵字</span>'}</div>
+      <label for="kw-new">新增關鍵字</label>
+      <div class="row-inline"><input id="kw-new" maxlength="30" placeholder="例如：懶人包"><button class="btn" data-act="add-kw">加入</button></div>
+      <label for="match">比對方式</label>
+      <select id="match" data-field="match">
+        <option value="exact"${camp.match !== 'contains' ? ' selected' : ''}>整句相符（前後只能有標點或表情）</option>
+        <option value="contains"${camp.match === 'contains' ? ' selected' : ''}>句中含有就算</option>
+      </select>
+      <p class="hint">整句相符時，「懶人包！」會命中，「不要懶人包」不會命中。</p>`;
+  } else if (sel === 'cap') {
+    h = `<label class="check"><input type="checkbox" data-field="on"${camp.on ? ' checked' : ''}> 活動開啟（取消勾選＝暫停，不收新留言）</label>
+      <label for="cap">每天最多私訊幾則（1～200）</label>
+      <input id="cap" type="number" inputmode="numeric" min="1" max="200" step="1" data-field="daily_cap" value="${esc(camp.daily_cap)}">
+      <p class="hint">超過上限的人會排隊，隔天自動補上，不會漏掉。</p>
+      <label for="only">測試名單：只處理這些人（留言資料裡的 author_id，空白或逗號分開；第一輪一定要填）</label>
+      <textarea id="only" rows="2" autocapitalize="off" data-field="only_ids">${esc(camp.only_ids)}</textarea>
+      <label for="own">自己的帳號 ID（author_id，不會私訊自己）</label>
+      <textarea id="own" rows="2" autocapitalize="off" data-field="own_ids">${esc(camp.own_ids)}</textarea>
+      <label for="skip">不要私訊的人或留言（author_id 或 comment_id）</label>
+      <textarea id="skip" rows="2" autocapitalize="off" data-field="skip_ids">${esc(camp.skip_ids)}</textarea>`;
+  } else if (sel === 'dm') {
+    h = `<label for="dm">私訊內容（客人會收到這段）</label>
+      <textarea id="dm" rows="6" data-field="dm">${esc(camp.dm)}</textarea>
+      <p class="hint">要給連結就把網址貼進來；還有【貼上你的連結】字樣時，檢查會提醒。</p>`;
+  } else {
+    const L = sel === 'rep' ? 'reply_ok' : 'reply_full';
+    const n = camp[L].length;
+    h = `<div class="items">${camp[L].map((v, i) => itemHTML(L, v, i, n)).join('')}</div>
+      <button class="btn" data-act="add-rep" data-list="${L}"${n >= 3 ? ' disabled' : ''}>＋ 新增一句（最多 3 句）</button>
+      <p class="hint">${sel === 'rep'
+        ? '依序輪流：第 1 句、第 2 句…。拖拉左邊的 ⠿ 可換順序，也能用上移、下移。'
+        : '額滿時才用，可以不填；不填就只排隊、不回覆。'}</p>`;
+  }
+  $('#edit').innerHTML = h;
+}
+
+function museText(o){
+  return [
+    '請在 Muse 幫我建立並啟用這個「留言自動私訊」活動。',
+    '',
+    '活動設定（campaign.json，請原樣使用，不要改內容）：',
+    '```json', JSON.stringify(o, null, 2), '```',
+    '',
+    '安裝與套用：',
+    '1. 把上面的 JSON 存成活動資料夾裡的 campaign.json。',
+    '2. 收到新留言時，用留言私訊教練的 flow.py：先執行 next 取得下一個動作，依動作執行（dm＝私訊、reply＝公開回覆、done＝結束），做完就用 done 回報 ok、limit 或 fail。',
+    '3. 第一輪只處理 only_ids 裡的測試帳號，請維持 only_ids 不要清空；不要私訊 own_ids 裡的自己。',
+    '4. 不要擅自改 JSON；遇到錯誤先停下來回報。',
+  ].join('\n');
+}
+
+function updateMuse(o, errs){
+  const a = $('#muse'), note = $('#muse-note'), cf = $('#copy-full');
+  const full = museText(o), len = [...full].length;
+  if (errs.length || !o.only_ids.length) {
+    a.removeAttribute('href');
+    a.setAttribute('aria-disabled', 'true');
+    note.textContent = errs.length ? '先修好上面 ✕ 的欄位，才能交給 Muse。' : '第一輪請先在「2 · 每日上限守門」填測試名單（只處理這些人），確認後才交給 Muse。';
+    cf.hidden = true; curLong = false; curFull = full;
+    return;
+  }
+  a.removeAttribute('aria-disabled');
+  curFull = full;
+  if (len > LIMIT) {
+    curLong = true;
+    a.href = MUSE + encodeURIComponent(SHORT);
+    cf.hidden = false;
+    note.textContent = `完整指令約 ${len} 字，超過 ${LIMIT} 字，直接帶進網址會被截斷。按「一鍵交給 Muse」會先把完整指令複製到剪貼簿，到 Muse 貼上送出即可；也可以先按「複製完整指令」。`;
+  } else {
+    curLong = false;
+    a.href = MUSE + encodeURIComponent(full);
+    cf.hidden = true;
+    note.textContent = `指令約 ${len} 字，會直接帶進 Muse 的輸入框。`;
+  }
+}
+
+function updateSim(o){
+  const t = $('#sim-text').value, full = $('#sim-full').checked;
+  $('#sim-out').innerHTML = simulate(o, t, full).map(esc).join('<br>');
+}
+
+function refresh(){
+  const o = build();
+  const {errs, warns} = validate(o);
+  $('#json').textContent = JSON.stringify(o, null, 2);
+  renderFlow(o, errs);
+  const items = [...errs.map(e => `<li class="err">✕ ${esc(e.msg)}</li>`), ...warns.map(w => `<li class="warn">⚠ ${esc(w.msg)}</li>`)];
+  $('#checks').innerHTML = items.join('') || '<li class="ok">✓ 欄位都齊了，可以交給 Muse 執行</li>';
+  updateMuse(o, errs);
+  updateSim(o);
+}
+
+/* ---- 複製、下載 ---- */
+async function copyText(text, msg){
+  try {
+    await navigator.clipboard.writeText(text);
+    say(msg);
+  } catch (_) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    say(ok ? msg : '複製失敗，請手動選取下方文字');
+  }
+}
+
+function download(){
+  const o = build();
+  const {errs} = validate(o);
+  if (errs.length) return say(`還有 ${errs.length} 個錯誤，先修好再下載。`);
+  const url = URL.createObjectURL(new Blob([JSON.stringify(o, null, 2) + '\n'], {type: 'application/json'}));
+  const a = document.createElement('a');
+  a.href = url; a.download = 'campaign.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  say('已下載 campaign.json');
+}
+
+/* ---- 編輯動作 ---- */
+function act(b){
+  const a = b.dataset.act, L = b.dataset.list, i = Number(b.dataset.i);
+  if (a === 'add-kw') {
+    const v = $('#kw-new').value.trim();
+    if (!v) return say('關鍵字不能是空的');
+    if (camp.keywords.includes(v)) return say('這個關鍵字已經有了');
+    camp.keywords.push(v);
+    renderEditor(); refresh(); say('已加入關鍵字：' + v);
+    $('#kw-new').focus();
+  } else if (a === 'del-kw') {
+    camp.keywords.splice(i, 1);
+    renderEditor(); refresh();
+    if ($('#kw-new')) $('#kw-new').focus();
+  } else if (a === 'add-rep') {
+    if (camp[L].length >= 3) return;
+    camp[L].push('');
+    renderEditor(); refresh();
+    const ts = $$(`#edit textarea[data-field="${L}"]`);
+    ts[ts.length - 1].focus();
+  } else if (a === 'del-rep') {
+    camp[L].splice(i, 1);
+    renderEditor(); refresh();
+  } else if (a === 'up' || a === 'down') {
+    const j = a === 'up' ? i - 1 : i + 1;
+    if (j < 0 || j >= camp[L].length) return;
+    [camp[L][i], camp[L][j]] = [camp[L][j], camp[L][i]];
+    renderEditor(); refresh();
+    $$(`#edit textarea[data-field="${L}"]`)[j].focus();
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const tp = e.target.closest('[data-tpl]');
+  if (tp) {
+    camp = Object.assign(clone(TPL[Number(tp.dataset.tpl)]), {own_ids: camp.own_ids, only_ids: camp.only_ids, skip_ids: camp.skip_ids});
+    sel = 'trig';
+    renderEditor(); refresh();
+    return say('已套用範本：' + tp.textContent.trim() + '（原本的內容已被取代）');
+  }
+  const nd = e.target.closest('[data-node]');
+  if (nd) { sel = nd.dataset.node; renderEditor(); refresh(); return; }
+  const ac = e.target.closest('#edit [data-act]');
+  if (ac && !ac.disabled) return act(ac);
+  if (e.target.closest('#copy-json')) {
+    const {errs} = validate(build());
+    return errs.length ? say(`還有 ${errs.length} 個錯誤，先修好再複製。`) : copyText($('#json').textContent, '已複製 JSON');
+  }
+  if (e.target.closest('#copy-full')) return copyText(curFull, '已複製完整指令，到 Muse 貼上送出。');
+  if (e.target.closest('#dl')) return download();
+  const mu = e.target.closest('#muse');
+  if (mu) {
+    if (mu.getAttribute('aria-disabled') === 'true') return e.preventDefault();
+    if (curLong) copyText(curFull, '完整指令已複製，到 Muse 貼上送出。');
+  }
+});
+
+const edit = $('#edit');
+edit.addEventListener('input', (e) => {
+  const f = e.target.dataset.field;
+  if (!f) return;
+  if (f === 'dm') camp.dm = e.target.value;
+  else if (f === 'daily_cap') camp.daily_cap = e.target.value;
+  else if (f === 'own_ids' || f === 'only_ids' || f === 'skip_ids') camp[f] = e.target.value;
+  else camp[f][Number(e.target.dataset.i)] = e.target.value;
+  refresh();
+});
+edit.addEventListener('change', (e) => {
+  const f = e.target.dataset.field;
+  if (f === 'on') camp.on = e.target.checked;
+  else if (f === 'match') camp.match = e.target.value;
+  else return;
+  refresh();
+});
+edit.addEventListener('keydown', (e) => {
+  if (e.target.id === 'kw-new' && e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); act($('[data-act="add-kw"]')); }
+});
+
+/* ---- 拖拉排序（pointer 事件，手機也能用） ---- */
+edit.addEventListener('pointerdown', (e) => {
+  const h = e.target.closest('.handle');
+  if (!h) return;
+  e.preventDefault();
+  const row = h.closest('.item');
+  drag = {row, list: row.dataset.list, id: e.pointerId};
+  h.setPointerCapture(e.pointerId);
+  row.classList.add('dragging');
+});
+edit.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const box = drag.row.parentElement;
+  const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.item');
+  if (!over || over === drag.row || over.parentElement !== box) return;
+  const r = over.getBoundingClientRect();
+  if (e.clientY > r.top + r.height / 2) over.after(drag.row); else over.before(drag.row);
+});
+function endDrag(e){
+  if (!drag || e.pointerId !== drag.id) return;
+  const box = drag.row.parentElement, L = drag.list;
+  camp[L] = [...box.querySelectorAll('textarea')].map(t => t.value);
+  drag = null;
+  renderEditor(); refresh();
+  say('已更新公開回覆順序');
+}
+window.addEventListener('pointerup', endDrag);
+window.addEventListener('pointercancel', endDrag);
+
+/* ---- 模擬器 ---- */
+$('#sim-text').addEventListener('input', () => updateSim(build()));
+$('#sim-full').addEventListener('change', () => updateSim(build()));
+
+renderEditor();
+refresh();
+</script>
+</body>
+</html>
