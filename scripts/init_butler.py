@@ -26,6 +26,8 @@ MODULES = [
 
 REF_RE = re.compile(r"^[\w.-]{1,32}$")
 VALID_IDS = {m["id"] for m in MODULES}
+KEEP_KEYS = ["已用過的功能：", "跳過或不要的功能：", "早安巡檢："]
+HEAD_PREFIXES = ["# ", "最後更新：", "稱呼：", "賣什麼：", "回覆口吻：", "推薦代號：", "已開通模組：", "想優先開啟：", "還沒開通：", *KEEP_KEYS]
 
 
 def clean_ref(raw: str) -> str:
@@ -46,11 +48,16 @@ def with_ref(url: str, ref: str) -> str:
     return f"{base}{sep}ref={ref}{hash_sep}{frag}"
 
 
-def scan_connectors(workspace_root: Path) -> set[str]:
+def scan_connectors(workspace_root: Path) -> dict[str, bool]:
+    """回傳 {連接器名: 是否設定完成}。資料夾存在但裡面沒有任何檔案 = 未設定完成。"""
     conn_dir = workspace_root / "custom-connectors"
     if not conn_dir.is_dir():
-        return set()
-    return {p.name for p in conn_dir.iterdir() if p.is_dir()}
+        return {}
+    out = {}
+    for p in conn_dir.iterdir():
+        if p.is_dir():
+            out[p.name] = any(not f.name.startswith(".") for f in p.iterdir())
+    return out
 
 
 def build_status(workspace_root: Path, profile: dict) -> dict:
@@ -60,12 +67,13 @@ def build_status(workspace_root: Path, profile: dict) -> dict:
     cards = []
     active_count = 0
     for m in MODULES:
-        is_installed = m["connector"] in installed_conns
+        configured = installed_conns.get(m["connector"], False)
+        is_installed = configured and "即將開通" not in m["price"]
         if is_installed:
             status = "開著"
             active_count += 1
-        elif m["id"] in wanted:
-            status = "待補設定"
+        elif m["connector"] in installed_conns or m["id"] in wanted:
+            status = "待補設定" if "即將開通" not in m["price"] else "還沒開通"
         else:
             status = "還沒開通"
         cards.append({
@@ -100,6 +108,19 @@ def write_files(workspace_root: Path, profile: dict, status: dict) -> tuple[Path
     tmp_p.write_text(json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     os.replace(tmp_p, prof_path)
 
+    keep = {}
+    if prog_path.exists():
+        cur = None
+        for line in prog_path.read_text(encoding="utf-8").splitlines():
+            key = next((k for k in KEEP_KEYS if line.startswith(k)), None)
+            if key:
+                cur = key
+                keep[key] = [line]
+            elif cur and line and not any(line.startswith(h) for h in HEAD_PREFIXES):
+                keep[cur].append(line)
+            else:
+                cur = None
+
     active_names = [c["name"] for c in status["cards"] if c["installed"]]
     wanted_names = [c["name"] for c in status["cards"] if not c["installed"] and c["wanted"]]
     locked_names = [c["name"] for c in status["cards"] if not c["installed"] and not c["wanted"]]
@@ -113,9 +134,9 @@ def write_files(workspace_root: Path, profile: dict, status: dict) -> tuple[Path
         f"已開通模組：{'、'.join(active_names) if active_names else '尚未綁定付費金鑰（可先用免費 30 天）'}",
         f"想優先開啟：{'、'.join(wanted_names) if wanted_names else '（無）'}",
         f"還沒開通：{'、'.join(locked_names) if locked_names else '全部已開啟'}",
-        "已用過的功能：",
-        "跳過或不要的功能：",
-        "早安巡檢：未開",
+        *(keep.get("已用過的功能：") or ["已用過的功能："]),
+        *(keep.get("跳過或不要的功能：") or ["跳過或不要的功能："]),
+        *(keep.get("早安巡檢：") or ["早安巡檢：未開"]),
         "",
     ])
     tmp_m = butler_dir / "progress.md.tmp"
@@ -128,11 +149,13 @@ def run_selftest() -> None:
     with tempfile.TemporaryDirectory(prefix="butler-kit-test-") as td:
         ws = Path(td)
         (ws / "custom-connectors" / "custom.helpercoach").mkdir(parents=True)
+        (ws / "custom-connectors" / "custom.helpercoach" / "config.json").write_text("{}", encoding="utf-8")
+        (ws / "custom-connectors" / "custom.kejiaren").mkdir(parents=True)  # 空資料夾 = 未設定完成
         prof = {
             "name": "巴斯",
             "business": "濾掛咖啡",
             "tone": "親切",
-            "wanted_modules": ["helper", "dm"],
+            "wanted_modules": ["helper", "dm", "shop"],
             "ref": "kol_01",
         }
         st = build_status(ws, prof)
@@ -141,6 +164,7 @@ def run_selftest() -> None:
         assert by_id["helper"]["status"] == "開著"
         assert by_id["dm"]["status"] == "待補設定"
         assert by_id["patrol"]["status"] == "還沒開通"
+        assert by_id["shop"]["status"] == "還沒開通"  # 即將開通的模組不得標開著
         assert by_id["dm"]["url"] == "https://key.7g-fortune.com/go/dm?ref=kol_01"
         assert by_id["shop"]["url"] == "https://key.7g-fortune.com/buy?ref=kol_01#shop"
         assert clean_ref("bad ref!") == ""
@@ -149,6 +173,11 @@ def run_selftest() -> None:
         assert p_path.exists() and m_path.exists()
         text = m_path.read_text(encoding="utf-8")
         assert "稱呼：巴斯" in text and "推薦代號：kol_01" in text and "幫我回訊息" in text
+        # 重送入職包時，原本的已用過、跳過、早安巡檢不可被清空
+        m_path.write_text(text.replace("早安巡檢：未開", "早安巡檢：每日 09:00").replace("跳過或不要的功能：", "跳過或不要的功能：海巡"), encoding="utf-8")
+        write_files(ws, prof, st)
+        text2 = m_path.read_text(encoding="utf-8")
+        assert "早安巡檢：每日 09:00" in text2 and "跳過或不要的功能：海巡" in text2
     print("init_butler selftest ok")
 
 

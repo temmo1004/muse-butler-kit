@@ -13,11 +13,11 @@
 執行：
 ```bash
 python3 ~/workspace/butler-kit/scripts/init_butler.py \
-  --name "<稱呼>" \
-  --business "<賣什麼或服務>" \
-  --tone "<口吻，如親切/俐落/專業>" \
-  --modules "<勾選模組，逗號分隔，如 helper,patrol,dm>" \
-  --ref "<推薦代號，沒有就留空>"
+  --name '<稱呼>' \
+  --business '<賣什麼或服務>' \
+  --tone '<口吻，如親切/俐落/專業>' \
+  --modules '<勾選模組，逗號分隔，如 helper,patrol,dm>' \
+  --ref '<推薦代號，沒有就留空>'
 ```
 這支程式會自動：
 - 掃描 `~/workspace/custom-connectors/`（檢查 `custom.helpercoach`、`custom.patrolcoach`、`custom.dmcoach`、`custom.kejiaren`）

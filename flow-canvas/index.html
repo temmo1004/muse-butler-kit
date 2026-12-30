@@ -88,10 +88,18 @@ textarea{resize:vertical;line-height:1.5}
 .note{color:var(--sub);font-size:15px;margin:10px 0 4px}
 .status{min-height:26px;font-weight:700;color:var(--mint-ink);margin:4px 0 8px;overflow-wrap:anywhere}
 pre{margin:0;padding:12px;background:#f7f4ec;border:2px solid var(--line);border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;font:14px/1.5 ui-monospace,Menlo,monospace}
+.xnav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.xnav a{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);text-decoration:none;font-weight:600}
+.xnav a:hover{border-color:var(--mint)}
 </style>
 </head>
 <body>
 <div class="wrap">
+  <nav class="xnav" aria-label="切換頁面">
+    <a href="https://key.7g-fortune.com/buy">← 回首頁（/buy）</a>
+    <a href="https://key.7g-fortune.com/start">60 秒快速開通（/start）</a>
+    <a href="https://key.7g-fortune.com/paid">拿金鑰（/paid）</a>
+  </nav>
   <header>
     <h1>留言自動私訊｜流程畫布</h1>
     <p class="lead">點步驟卡片來改內容；公開回覆可以拖拉換順序。改好後交給 Muse 執行，或下載 campaign.json。</p>
@@ -147,6 +155,18 @@ pre{margin:0;padding:12px;background:#f7f4ec;border:2px solid var(--line);border
 <script>
 const MUSE = 'https://muse.ai/thread/new?prompt=';
 const LIMIT = 1800;
+// 網紅代號：?ref= 進來存進 localStorage，導覽連結與 Muse 指令都帶著，分潤不掉
+const REF = (() => {
+  const ok = s => /^[A-Za-z0-9_.-]{1,32}$/.test(s || '');
+  const q = new URLSearchParams(location.search).get('ref');
+  if (ok(q)) localStorage.setItem('muse-ref', q);
+  const v = localStorage.getItem('muse-ref');
+  return ok(v) ? v : '';
+})();
+document.querySelectorAll('nav.xnav a').forEach(a => {
+  if (!REF) return;
+  const u = new URL(a.href); u.searchParams.set('ref', REF); a.href = u.toString();
+});
 const SHORT = '請幫我套用剛複製到剪貼簿的「留言自動私訊」活動指令（請先在這裡貼上，再送出）。';
 const NODES = [
   {id:'trig', name:'觸發關鍵字'},
@@ -328,6 +348,7 @@ function renderEditor(){
 function museText(o){
   return [
     '請在 Muse 幫我建立並啟用這個「留言自動私訊」活動。',
+    ...(REF ? ['網紅代號 ?ref=' + REF + '，請保留（分潤記在這個代號）。'] : []),
     '',
     '活動設定（campaign.json，請原樣使用，不要改內容）：',
     '```json', JSON.stringify(o, null, 2), '```',
