@@ -91,13 +91,15 @@ pre{margin:0;padding:12px;background:#f7f4ec;border:2px solid var(--line);border
 .xnav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 .xnav a{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);text-decoration:none;font-weight:600}
 .xnav a:hover{border-color:var(--mint)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:90vw;padding:10px 16px;border-radius:10px;background:var(--ink);color:#fff;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
 </style>
 </head>
 <body>
 <div class="wrap">
   <nav class="xnav" aria-label="切換頁面">
     <a href="https://key.7g-fortune.com/buy">← 回首頁（/buy）</a>
-    <a href="https://key.7g-fortune.com/start">60 秒快速開通（/start）</a>
+    <a href="https://key.7g-fortune.com/start" id="nav-start">60 秒快速開通（/start）</a>
     <a href="https://key.7g-fortune.com/paid">拿金鑰（/paid）</a>
   </nav>
   <header>
@@ -151,6 +153,7 @@ pre{margin:0;padding:12px;background:#f7f4ec;border:2px solid var(--line);border
     </section>
   </main>
 </div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 const MUSE = 'https://muse.ai/thread/new?prompt=';
@@ -167,6 +170,12 @@ document.querySelectorAll('nav.xnav a').forEach(a => {
   if (!REF) return;
   const u = new URL(a.href); u.searchParams.set('ref', REF); a.href = u.toString();
 });
+// 草稿：/flow 與 /start 之間共用（同網域 localStorage），導覽列依草稿改字
+try {
+  const d = JSON.parse(localStorage.getItem('muse-flow-draft') || 'null');
+  const ns = document.getElementById('nav-start');
+  if (d && Array.isArray(d.keywords) && d.keywords.length && ns) ns.textContent = '帶這套流程去 60 秒開通 →';
+} catch (_) {}
 const SHORT = '請幫我套用剛複製到剪貼簿的「留言自動私訊」活動指令（請先在這裡貼上，再送出）。';
 const NODES = [
   {id:'trig', name:'觸發關鍵字'},
@@ -196,6 +205,20 @@ const $$ = (s) => [...document.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const say = (m) => { $('#status').textContent = m; };
+let toastT = 0;
+function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800); }
+// 只有使用者實際操作過才存草稿；初次載入的預設範本不算
+let touched = false;
+['input','change'].forEach(ev => document.getElementById('edit').addEventListener(ev, () => { touched = true; }));
+document.addEventListener('click', (e) => { if (e.target.closest('[data-act],[data-tpl]')) touched = true; }, true);
+function saveDraft(o, errs){
+  if (!touched || errs.length || !o.keywords.length || !String(o.dm || '').trim()) return;
+  try {
+    localStorage.setItem('muse-flow-draft', JSON.stringify({keywords: o.keywords, match: o.match, replyCount: (o.reply_ok || []).length, updatedAt: new Date().toISOString()}));
+    // 完整編輯內容另存，只給這個頁面重開時還原（/start 只讀上面那份）
+    localStorage.setItem('muse-flow-camp', JSON.stringify(camp));
+  } catch (_) {}
+}
 
 let camp = Object.assign(clone(TPL[0]), {own_ids:'', only_ids:'', skip_ids:''});
 let sel = 'trig';
@@ -394,6 +417,7 @@ function updateSim(o){
 function refresh(){
   const o = build();
   const {errs, warns} = validate(o);
+  saveDraft(o, errs);
   $('#json').textContent = JSON.stringify(o, null, 2);
   renderFlow(o, errs);
   const items = [...errs.map(e => `<li class="err">✕ ${esc(e.msg)}</li>`), ...warns.map(w => `<li class="warn">⚠ ${esc(w.msg)}</li>`)];
@@ -406,7 +430,7 @@ function refresh(){
 async function copyText(text, msg){
   try {
     await navigator.clipboard.writeText(text);
-    say(msg);
+    say(msg); toast(msg);
   } catch (_) {
     const ta = document.createElement('textarea');
     ta.value = text; ta.setAttribute('readonly', '');
@@ -414,6 +438,7 @@ async function copyText(text, msg){
     document.body.appendChild(ta); ta.select();
     const ok = document.execCommand('copy');
     ta.remove();
+    if (ok) toast(msg);
     say(ok ? msg : '複製失敗，請手動選取下方文字');
   }
 }
@@ -427,7 +452,7 @@ function download(){
   a.href = url; a.download = 'campaign.json';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  say('已下載 campaign.json');
+  say('已下載 campaign.json'); toast('已下載 campaign.json');
 }
 
 /* ---- 編輯動作 ---- */
@@ -468,6 +493,7 @@ document.addEventListener('click', (e) => {
     camp = Object.assign(clone(TPL[Number(tp.dataset.tpl)]), {own_ids: camp.own_ids, only_ids: camp.only_ids, skip_ids: camp.skip_ids});
     sel = 'trig';
     renderEditor(); refresh();
+    toast('已套用範本：' + tp.textContent.trim());
     return say('已套用範本：' + tp.textContent.trim() + '（原本的內容已被取代）');
   }
   const nd = e.target.closest('[data-node]');
@@ -530,7 +556,7 @@ function endDrag(e){
   if (!drag || e.pointerId !== drag.id) return;
   const box = drag.row.parentElement, L = drag.list;
   camp[L] = [...box.querySelectorAll('textarea')].map(t => t.value);
-  drag = null;
+  drag = null; touched = true;
   renderEditor(); refresh();
   say('已更新公開回覆順序');
 }
@@ -541,6 +567,11 @@ window.addEventListener('pointercancel', endDrag);
 $('#sim-text').addEventListener('input', () => updateSim(build()));
 $('#sim-full').addEventListener('change', () => updateSim(build()));
 
+// 還原編輯內容：整份還原（關鍵字、私訊、回覆一起），還原本身不算修改，不會寫回草稿
+try {
+  const c = JSON.parse(localStorage.getItem('muse-flow-camp') || 'null');
+  if (c && Array.isArray(c.keywords) && c.keywords.length && typeof c.dm === 'string' && Array.isArray(c.reply_ok) && Array.isArray(c.reply_full) && ['exact','contains'].includes(c.match)) camp = Object.assign(clone(TPL[0]), c);
+} catch (_) {}
 renderEditor();
 refresh();
 </script>
