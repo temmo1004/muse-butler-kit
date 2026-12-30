@@ -87,20 +87,28 @@ textarea{resize:vertical;line-height:1.5}
 .deliver{display:flex;flex-wrap:wrap;gap:8px}
 .note{color:var(--sub);font-size:15px;margin:10px 0 4px}
 .status{min-height:26px;font-weight:700;color:var(--mint-ink);margin:4px 0 8px;overflow-wrap:anywhere}
+#manual{max-height:none;user-select:all}
 pre{margin:0;padding:12px;background:#f7f4ec;border:2px solid var(--line);border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;font:14px/1.5 ui-monospace,Menlo,monospace}
 .xnav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 .xnav a{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);text-decoration:none;font-weight:600}
 .xnav a:hover{border-color:var(--mint)}
+.inapp-tip{display:none;padding:10px 14px;margin:0 0 12px;border-radius:14px;background:#fff4d6;color:#4a3500;font-size:15px;line-height:1.5}
+.inapp-tip.show{display:block}
+.inapp-tip button{min-height:44px;margin-top:6px;font:inherit;font-weight:600;background:#fff;color:#4a3500;border:1px solid #c79100;border-radius:12px;padding:6px 14px;cursor:pointer}
+details.adv{margin-top:12px}
+details.adv summary{min-height:44px;display:flex;align-items:center;font-weight:700;color:var(--sub);cursor:pointer}
+details.adv pre{margin-top:8px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:90vw;padding:10px 16px;border-radius:10px;background:var(--ink);color:#fff;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.show{opacity:1}
 </style>
 </head>
 <body>
 <div class="wrap">
+  <div class="inapp-tip" id="inapp-tip" role="note"><p>你現在是在 LINE、IG、FB 或 Threads 裡面開這一頁。建議改用 Safari／Chrome 開，切去 Muse 才順。</p><button type="button" id="copy-url">複製網址</button><span class="status" id="copy-url-st" role="status" aria-live="polite"></span></div>
   <nav class="xnav" aria-label="切換頁面">
-    <a href="https://key.7g-fortune.com/buy">← 回首頁（/buy）</a>
-    <a href="https://key.7g-fortune.com/start" id="nav-start">60 秒快速開通（/start）</a>
-    <a href="https://key.7g-fortune.com/paid">拿金鑰（/paid）</a>
+    <a href="https://key.7g-fortune.com/buy">← 回首頁</a>
+    <a href="https://key.7g-fortune.com/start" id="nav-start">60 秒快速開通</a>
+    <a href="https://key.7g-fortune.com/paid">拿金鑰</a>
   </nav>
   <header>
     <h1>留言自動私訊｜流程畫布</h1>
@@ -149,7 +157,8 @@ pre{margin:0;padding:12px;background:#f7f4ec;border:2px solid var(--line);border
       </div>
       <p class="note" id="muse-note"></p>
       <p class="status" id="status" role="status" aria-live="polite"></p>
-      <pre id="json"></pre>
+      <div id="manual-box" hidden><p class="label" id="manual-label"></p><pre id="manual" aria-label="手動複製用"></pre></div>
+      <details class="adv"><summary>給進階用戶看：查看設定檔（JSON）</summary><pre id="json"></pre></details>
     </section>
   </main>
 </div>
@@ -169,6 +178,21 @@ const REF = (() => {
 document.querySelectorAll('nav.xnav a').forEach(a => {
   if (!REF) return;
   const u = new URL(a.href); u.searchParams.set('ref', REF); a.href = u.toString();
+});
+// 網址列補回 ?ref=（不加新歷史紀錄），之後複製網址、重新整理都帶得到
+if (REF && new URLSearchParams(location.search).get('ref') !== REF) {
+  const u = new URL(location.href); u.searchParams.set('ref', REF); history.replaceState(null, '', u.toString());
+}
+// 內建瀏覽器提醒：只在 LINE／IG／FB／Threads 裡顯示；複製鈕先存好按鈕參照，再 await
+if (/Line\/|Instagram|FBAN|FBAV|Barcelona/.test(navigator.userAgent)) document.getElementById('inapp-tip').classList.add('show');
+document.getElementById('copy-url').addEventListener('click', async (e) => {
+  const b = e.currentTarget, st = document.getElementById('copy-url-st');
+  const u = new URL(location.href); if (REF) u.searchParams.set('ref', REF);
+  let ok = false;
+  try { await navigator.clipboard.writeText(u.toString()); ok = true; }
+  catch (_) { const t = document.createElement('textarea'); t.value = u.toString(); document.body.append(t); t.select(); try { ok = document.execCommand('copy'); } catch (_) {} t.remove(); }
+  st.textContent = ok ? '網址已複製，切去 Safari／Chrome 貼上打開' : '複製失敗，請長按網址列手動複製';
+  b.blur();
 });
 // 草稿：/flow 與 /start 之間共用（同網域 localStorage），導覽列依草稿改字
 try {
@@ -417,6 +441,7 @@ function updateSim(o){
 }
 
 function refresh(){
+  if (!$('#manual-box').hidden) { $('#manual-box').hidden = true; say(''); } // 內容一變，舊的手動複製框就作廢，連同它的提示一起清掉
   const o = build();
   const {errs, warns} = validate(o);
   saveDraft(o, errs);
@@ -429,10 +454,11 @@ function refresh(){
 }
 
 /* ---- 複製、下載 ---- */
+// 成功只用底部 toast（不在頁內重複寫字）；失敗才寫在交付區
 async function copyText(text, msg){
   try {
     await navigator.clipboard.writeText(text);
-    say(msg); toast(msg);
+    say(""); $('#manual-box').hidden = true; toast(msg);
   } catch (_) {
     const ta = document.createElement('textarea');
     ta.value = text; ta.setAttribute('readonly', '');
@@ -440,8 +466,14 @@ async function copyText(text, msg){
     document.body.appendChild(ta); ta.select();
     const ok = document.execCommand('copy');
     ta.remove();
-    if (ok) toast(msg);
-    say(ok ? msg : '複製失敗，請手動選取下方文字');
+    if (ok) { say(''); $('#manual-box').hidden = true; toast(msg); }
+    else {
+      const full = text === curFull;
+      $('#manual').textContent = text; $('#manual-box').hidden = false;
+      $('#manual-label').textContent = full ? '完整指令（自己複製不成功時，請在這個框裡全選再複製，貼到 Muse）' : '設定檔 JSON（自己複製不成功時，請在這個框裡全選再複製）';
+      say(full ? '複製失敗，請在下方「完整指令」框全選複製（不是 JSON）' : '複製失敗，請在下方「JSON」框全選複製');
+      $('#manual-box').scrollIntoView({block: 'center'});
+    }
   }
 }
 
