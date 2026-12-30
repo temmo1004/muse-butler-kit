@@ -7,24 +7,24 @@
 ## 安全紅線（絕不可違反）
 1. **絕不要求使用者在聊天裡貼金鑰、密碼或驗證碼**。付費金鑰一律走 Muse 內建安全表單（`credentials.request_api_access`）。
 2. **沒有本人當次明確確認，絕不代寄信、不代傳 LINE、不代發留言或私訊**。
-3. **保留網紅推薦代號（`ref`）**：若使用者有帶 `ref`，之後所有給出的免費試用或訂閱連結（`key.7g-fortune.com/buy`、`/go/reply`、`/go/find`、`/go/dm`、`/start`）都要原樣保留 `?ref=<代號>`。
+3. **保留網紅推薦代號（`ref`）**：若使用者有帶 `ref`，之後所有給出的免費試用或訂閱連結（`key.7g-fortune.com/buy`、`/go/reply`、`/go/find`、`/go/dm`、`/go/shop`、`/go/order`、`/go/broadcast`、`/start`）都要原樣保留 `?ref=<代號>`。
 
 ## 功能名稱對照
 
-| 中文功能名 | ID | 連接器資料夾 |
-|---|---|---|
-| 幫我回訊息 | `helper` | `custom.helpercoach` |
-| 幫我找客人 | `patrol` | `custom.patrolcoach` |
-| 留言自動私訊 | `dm` | `custom.dmcoach` |
-| 顧店回客人（即將開通） | `shop` | `custom.kejiaren` |
-| 接單排班（即將開通） | `order` | `custom.kejiaren` |
-| 推播與數據（即將開通） | `broadcast` | `custom.kejiaren` |
+| 中文功能名 | ID | 連接器資料夾 | 免費試用 30 天入口 |
+|---|---|---|---|
+| 幫我回訊息 | `helper` | `custom.helpercoach` | `https://key.7g-fortune.com/go/reply` |
+| 幫我找客人 | `patrol` | `custom.patrolcoach` | `https://key.7g-fortune.com/go/find` |
+| 留言自動私訊 | `dm` | `custom.dmcoach` | `https://key.7g-fortune.com/go/dm` |
+| 顧店回客人 | `shop` | `custom.kejiaren` | `https://key.7g-fortune.com/go/shop` |
+| 接單排班 | `order` | `custom.kejiaren` | `https://key.7g-fortune.com/go/order` |
+| 推播與數據 | `broadcast` | `custom.kejiaren` | `https://key.7g-fortune.com/go/broadcast` |
 
 ## 步驟
 
 ### 第 1 步：看現況、記下資料（不重問已填過的題目）
-1. 檢查 `~/workspace/custom-connectors/` 下的 `custom.helpercoach`、`custom.patrolcoach`、`custom.dmcoach`、`custom.kejiaren` 是否存在且是**非空目錄**：非空＝已設定；空目錄＝待補設定；不存在＝沒裝。`shop`、`order`、`broadcast` 即將開通，不論有沒有資料夾都不算已開通。
-2. 建立或**合併**寫入 `~/workspace/butler/profile.json`，欄位：`name`（稱呼）、`business`（賣什麼）、`tone`（口吻）、`wanted_modules`（上表的 ID 清單）、`ref`。這次沒給的欄位保留原值，不可用空值蓋掉。`ref` 只收 1～32 個英數、`_`、`.`、`-`，其他一律不寫。
+1. 檢查 `~/workspace/custom-connectors/` 下的 `custom.helpercoach`、`custom.patrolcoach`、`custom.dmcoach`、`custom.kejiaren` 是否存在且是**非空目錄**：非空＝已設定；空目錄或不存在＝可點上表對應的 `/go/*` 入口免費試用 30 天（保留 `?ref=`）。`shop`、`order`、`broadcast` 共用 `custom.kejiaren`，資料夾非空不代表三個都開通：只有 `progress.md` 記了是哪一個才算那一個開通，金鑰卡開通或試用啟用成功時，當下把功能代號與日期記進 `progress.md`；資料夾非空但沒有紀錄的，問一次「你開的是哪一個」再記下，問到之前說「我查不到開的是哪一個」，不算已開通、也不當成未開通。授權伺服器回覆試用到期或授權失效時，把功能代號與日期記進 `progress.md`；之後授權伺服器回覆授權有效（已續訂）時，刪掉那筆到期紀錄；一律以伺服器最新一次回覆為準，仍有到期紀錄的才算期滿、不算已開通。
+2. 建立或**合併**寫入 `~/workspace/butler/profile.json`，欄位：`name`（稱呼）、`business`（賣什麼）、`tone`（口吻）、`wanted_modules`（使用者勾選的功能，存上表的 ID 清單；他用中文說的照這樣對：helper＝幫我回訊息（回訊息）、patrol＝幫我找客人（找客人）、dm＝留言自動私訊（自動私訊）、shop＝顧店回客人（顧店客服）、order＝接單排班、broadcast＝推播與數據（推播數據））、`ref`。這次沒給的欄位保留原值，不可用空值蓋掉。`ref` 只收 1～32 個英數、`_`、`.`、`-`，其他一律不寫。
 3. 建立或**合併**更新 `~/workspace/butler/progress.md`。原檔已有的「跳過或不要的功能」、「早安巡檢」時間、「已用過的功能」與其他已完成項目**必須保留，不可蓋掉**。
 4. 原檔讀不懂或壞掉時，先另存一份再寫，並告訴使用者。兩個檔都不放帳密、金鑰、客人個資。
 
@@ -41,8 +41,8 @@
 
 使用者打「**你能做什麼**」或「**看菜單**」時，固定列四區：
 - **✅ 已開通**：可以直接用的功能與口令
-- **🛠️ 待補設定**：有裝但還沒設定好的（說缺什麼）；還沒裝的前三個功能也列這裡，附免費試用連結
-- **🔒 即將開通**：顧店回客人、接單排班、推播與數據（NT$600／月）
+- **🛠️ 免費試用或待補設定**：還沒開通或待補設定的功能（說缺什麼），直接附對應的免費 30 天 `/go/*` 入口（保留 `?ref=`）
+- **🔒 試用期滿待續訂**：30 天免費試用期滿、尚未續訂（NT$600／月）的功能；沒有就寫「目前沒有」
 - **⚠️ 待處理**：等他確認或出錯的事項；沒有就寫「目前沒有」
 查不到就照實說「我查不到」，不猜。
 
