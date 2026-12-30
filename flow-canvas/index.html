@@ -217,6 +217,8 @@ function saveDraft(o, errs){
     localStorage.setItem('muse-flow-draft', JSON.stringify({keywords: o.keywords, match: o.match, replyCount: (o.reply_ok || []).length, updatedAt: new Date().toISOString()}));
     // 完整編輯內容另存，只給這個頁面重開時還原（/start 只讀上面那份）
     localStorage.setItem('muse-flow-camp', JSON.stringify(camp));
+    const ns = document.getElementById('nav-start');
+    if (ns) ns.textContent = '帶這套流程去 60 秒開通 →';
   } catch (_) {}
 }
 
