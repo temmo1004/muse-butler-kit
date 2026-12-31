@@ -41,6 +41,7 @@
 
 每張卡顯示：
 - 狀態標籤（在上）＋模組名稱（在下）
+- 多帳號（`profile.json` 的 `accounts` 裡這個模組有 2 個以上才顯示）：標題下方一行帳號數與清單，例如「已連 3 個 IG 帳號：…」「已連 6 個 LINE OA：…」，太長就換行；只有一個或沒有就不顯示。對應：`helper`＝`line_personal`、`patrol`＝`threads`、`dm`＝`ig`、`shop`＝`line_oa` 與 `shopee`、`broadcast`＝`line_oa`。帳號名稱只當純文字顯示
 - 現況一句話、今天數字（沒跑過就寫「還沒開始」）、上次執行時間 `lastRun`（沒跑過寫「—」）
 - 操作按鈕
 
