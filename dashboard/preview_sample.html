@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>小幫手戰情總覽（範例：咖啡店老闆）</title>
+<style>
+:root{--bg:#fffbf5;--card:#fff;--ink:#1f1b16;--mute:#6b6259;--line:#f0e8dd;--go:#ff6b4a;--ok:#0f766e;--okbg:#e6f4f1;--w:#c2410c;--wbg:#ffefe9;--red:#b3261e;--redbg:#fde8e6;--yel:#b45309;--yelbg:#fff4e0;--soft:#f3eee7}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "PingFang TC","Noto Sans TC",sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;padding-bottom:96px}
+h1,h2,h3,p{margin:0}a{color:inherit}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+.tr{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.tabs{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px max(16px,calc((100% - 688px)/2));background:var(--bg);border-bottom:1px solid var(--line)}
+.tabs label{min-height:48px;display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;text-align:center;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:15px;font-weight:800;line-height:1.2;padding:4px 8px;cursor:pointer;color:var(--mute)}
+.tabs label small{font-size:13px;font-weight:800}
+#t1:checked~.tabs label[for=t1],#t2:checked~.tabs label[for=t2]{background:var(--ink);border-color:var(--ink);color:#fff}
+#t1:focus-visible~.tabs label[for=t1],#t2:focus-visible~.tabs label[for=t2]{outline:2px solid var(--go);outline-offset:2px}
+.tp{display:none}#t1:checked~main #p1,#t2:checked~main #p2{display:block}
+.hero{background:var(--ink);color:#fff;border-radius:18px;padding:18px;margin-top:16px}
+.hero small{display:block;color:#d8cfc4;font-size:13px}.hero h1{font-size:24px;line-height:1.3;font-weight:900;margin:6px 0 8px}
+.hero ul{margin:0 0 10px;padding-left:20px;font-size:14px;color:#f3ece3}
+.hero .meta{font-size:12px;color:#b9afa3;margin-bottom:12px}
+.copy{display:block;min-height:44px;min-width:44px;padding:12px 14px;border-radius:12px;background:var(--go);color:#fff;font:800 15px/20px "PingFang TC","Noto Sans TC",sans-serif;-webkit-user-select:all;user-select:all;cursor:text;text-align:center}
+.copy.ghost{background:var(--card);color:var(--ink);border:1.5px solid var(--ink)}
+.hint{display:block;font-size:12px;color:var(--mute);margin-top:4px;text-align:center}.hero .hint{color:#b9afa3}
+h2{font-size:18px;font-weight:900;margin:22px 0 10px}
+.cards{display:grid;gap:12px}@media(min-width:760px){.cards.two{grid-template-columns:1fr 1fr}}
+.card{background:var(--card);border-radius:16px;padding:14px;border:1px solid var(--line)}
+.hd{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.tag{align-self:flex-start;font-size:12px;font-weight:800;border-radius:999px;padding:3px 10px;background:var(--soft);color:var(--mute)}
+.tag.on{background:var(--okbg);color:var(--ok)}.tag.try{background:var(--wbg);color:var(--w)}.tag.ask{background:var(--yelbg);color:var(--yel)}.tag.end{background:#ece8e3;color:#5b5249}
+.hd h3{font-size:16px;font-weight:900;line-height:1.35}
+.row{font-size:14px;color:var(--mute)}.row b{color:var(--ink)}
+.act{margin-top:10px}
+.btn{display:block;min-height:44px;border-radius:12px;background:var(--go);color:#fff;font-weight:800;line-height:20px;text-decoration:none;padding:12px 14px;text-align:center}
+.btn.line{background:#06c755}
+.fine{font-size:12px;color:var(--mute);text-align:center;margin-top:4px}
+.alerts{display:grid;gap:10px;margin-top:16px}
+.al{background:var(--card);border-radius:14px;padding:12px 14px;border:1px solid var(--line);border-left:6px solid var(--red)}
+.al.red{background:var(--redbg)}.al.yel{border-left-color:#e0a106;background:var(--yelbg)}
+.al b{display:block;font-size:15px}.al p{font-size:14px;margin:2px 0 8px}
+.vl.red{border-left:6px solid var(--red)}.vl.yel{border-left:6px solid #e0a106}
+.ch{align-self:flex-start;font-size:12px;font-weight:800;color:var(--mute)}
+.st{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:4px 0 8px}
+.sg{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px;border-radius:9px;background:var(--soft);color:#5b5249;text-align:center;padding:4px 1px;line-height:1.2}
+.sg i{font-style:normal;font-size:11px;font-weight:700;word-break:keep-all}.sg b{font-size:13px;font-weight:900}
+.sg.g{background:var(--okbg);color:var(--ok)}.sg.w{background:var(--wbg);color:var(--w)}.sg.n{background:transparent;color:#8a8076;border:1px dashed #d9cfc3}
+.upd{font-size:12px;color:var(--mute)}
+.note{font-size:12px;color:var(--mute);margin-top:16px}
+footer{margin-top:24px}
+.nw{white-space:nowrap}
+.copy,.btn,.hint,.al p{text-wrap:balance}
+</style>
+</head>
+<body>
+<input class="tr" type="radio" name="tab" id="t1" checked>
+<input class="tr" type="radio" name="tab" id="t2">
+<nav class="tabs" aria-label="分頁">
+  <label for="t1">6 模組管家</label>
+  <label for="t2">多線影音戰情 <small>🔴1 🟡2</small></label>
+</nav>
+<main class="wrap">
+
+<section class="tp" id="p1" aria-label="6 模組管家">
+  <div class="hero">
+    <small>豆子日常咖啡（範例）｜beans-daily.example/shop</small>
+    <h1>2 件事等你確認</h1>
+    <ul>
+      <li>顧店回客人：告訴我你開的是哪一個功能</li>
+      <li>推播與數據：試用期滿，要續訂才能繼續用</li>
+    </ul>
+    <p class="meta">最後更新：2027-01-02 13:40（台灣時間）</p>
+    <div class="copy">帶我安全演練一遍</div>
+    <span class="hint"><span class="nw">3 分鐘安全試用</span>：長按上面那句複製，貼給 Muse 就開始</span>
+  </div>
+
+  <h2>我的 6 個管家</h2>
+  <div class="cards two">
+    <article class="card">
+      <div class="hd"><span class="tag on">✅ 開著</span><h3>幫我回訊息（Gmail＋LINE 群發／相簿）</h3></div>
+      <p class="row">今天整理 <b>12</b> 則訊息，3 則要你回</p>
+      <p class="row">上次執行：2027-01-02 09:00</p>
+      <div class="act"><div class="copy ghost">整理訊息</div><span class="hint">長按複製，貼給 Muse</span></div>
+    </article>
+    <article class="card">
+      <div class="hd"><span class="tag try">🛠️ 免費試用 30 天</span><h3>幫我找客人（Threads 主動找客人擬留言）</h3></div>
+      <p class="row">還沒開始</p>
+      <p class="row">上次執行：—</p>
+      <div class="act"><a class="btn" href="https://key.7g-fortune.com/go/find">免費開始用 30 天</a><p class="fine">滿 30 天續用 NT$600／月</p></div>
+    </article>
+    <article class="card">
+      <div class="hd"><span class="tag on">✅ 開著</span><h3>留言自動私訊（IG 關鍵字私訊＋公開回覆<span class="nw">輪換）</span></h3></div>
+      <p class="row">今天回覆 <b>8</b> 則留言、私訊 <b>8</b> 人</p>
+      <p class="row">上次執行：2027-01-02 12:30</p>
+      <div class="act"><div class="copy ghost">看私訊成績</div><span class="hint">長按複製，貼給 Muse</span></div>
+    </article>
+    <article class="card">
+      <div class="hd"><span class="tag ask">🔔 要你處理</span><h3>顧店回客人（蝦皮聊聊／LINE OA／<span class="nw">社群私訊</span>＋知識庫）</h3></div>
+      <p class="row">我查不到開的是哪一個</p>
+      <p class="row">上次執行：—</p>
+      <div class="act"><div class="copy ghost">我開的是哪一個功能</div><span class="hint">長按複製，貼給 Muse</span></div>
+    </article>
+    <article class="card">
+      <div class="hd"><span class="tag try">🛠️ 免費試用 30 天</span><h3>接單、預約與值日生排班</h3></div>
+      <p class="row">還沒開始</p>
+      <p class="row">上次執行：—</p>
+      <div class="act"><a class="btn" href="https://key.7g-fortune.com/go/order">免費開始用 30 天</a><p class="fine">滿 30 天續用 NT$600／月</p></div>
+    </article>
+    <article class="card">
+      <div class="hd"><span class="tag end">🔒 試用期滿待續訂</span><h3>推播、發文與社群數據</h3></div>
+      <p class="row">試用期滿，資料都還在</p>
+      <p class="row">上次執行：2026-12-28 20:00</p>
+      <div class="act"><a class="btn" href="https://key.7g-fortune.com/buy">續訂（NT$600／月）</a></div>
+    </article>
+  </div>
+</section>
+
+<section class="tp" id="p2" aria-label="多線影音戰情">
+  <div class="alerts">
+    <article class="al red">
+      <b>🔴 每週新品開箱</b>
+      <p>成片 412MB，超過 IG 上限 300MB，要重新匯出</p>
+      <div class="copy ghost">幫我把開箱第 12 支<span class="nw">重新匯出</span>到 300MB 以下</div><span class="hint">長按複製，貼給 Muse</span>
+    </article>
+    <article class="al yel">
+      <b>🟡 門市日常</b>
+      <p>9 天沒有進度，可能斷更</p>
+      <div class="copy ghost">門市日常這週要拍什麼，幫我列 3 個題目</div><span class="hint">長按複製，貼給 Muse</span>
+    </article>
+    <article class="al yel">
+      <b>🟡 咖啡師手沖教學</b>
+      <p>審核卡 3 天，還有 2 支沒看</p>
+      <div class="copy ghost">把手沖教學待審的 2 支列給我看</div><span class="hint">長按複製，貼給 Muse</span>
+    </article>
+  </div>
+
+  <h2>影片線（3 條）</h2>
+  <div class="cards">
+    <article class="card vl red">
+      <div class="hd"><span class="ch">IG Reels</span><h3>每週新品開箱</h3></div>
+      <div class="st">
+        <div class="sg g"><i>素材</i><b>8/8</b></div><div class="sg g"><i>劇本</i><b>8/8</b></div><div class="sg w"><i>剪輯匯出</i><b>7/8</b></div>
+        <div class="sg w"><i>審核</i><b>6/8</b></div><div class="sg w"><i>上雲</i><b>6/8</b></div><div class="sg w"><i><span class="nw">排程／</span><span class="nw">已發</span></i><b>5/8</b></div>
+      </div>
+      <p class="upd">上次有進度：2027-01-02 13:20</p>
+      <div class="act"><div class="copy ghost">幫我把開箱第 12 支<span class="nw">重新匯出</span>到 300MB 以下</div><span class="hint">長按複製，貼給 Muse</span></div>
+    </article>
+    <article class="card vl yel">
+      <div class="hd"><span class="ch">Facebook Reels</span><h3>門市日常</h3></div>
+      <div class="st">
+        <div class="sg w"><i>素材</i><b>2/5</b></div><div class="sg"><i>劇本</i><b>0/5</b></div><div class="sg"><i>剪輯匯出</i><b>0/5</b></div>
+        <div class="sg"><i>審核</i><b>0/5</b></div><div class="sg n"><i>上雲</i><b>—</b></div><div class="sg"><i><span class="nw">排程／</span><span class="nw">已發</span></i><b>0/5</b></div>
+      </div>
+      <p class="upd">上次有進度：2026-12-24 18:05</p>
+      <div class="act"><div class="copy ghost">門市日常這週要拍什麼，幫我列 3 個題目</div><span class="hint">長按複製，貼給 Muse</span></div>
+    </article>
+    <article class="card vl yel">
+      <div class="hd"><span class="ch">YouTube</span><h3>咖啡師手沖教學</h3></div>
+      <div class="st">
+        <div class="sg g"><i>素材</i><b>4/4</b></div><div class="sg g"><i>劇本</i><b>4/4</b></div><div class="sg g"><i>剪輯匯出</i><b>4/4</b></div>
+        <div class="sg w"><i>審核</i><b>2/4</b></div><div class="sg w"><i>上雲</i><b>2/4</b></div><div class="sg w"><i><span class="nw">排程／</span><span class="nw">已發</span></i><b>2/4</b></div>
+      </div>
+      <p class="upd">上次有進度：2027-01-01 21:10</p>
+      <div class="act"><div class="copy ghost">把手沖教學待審的 2 支列給我看</div><span class="hint">長按複製，貼給 Muse</span></div>
+    </article>
+  </div>
+  <p class="note">這頁只顯示進度，不會自己發片或上傳；要發片請直接跟 Muse <span class="nw">說「發」。</span></p>
+</section>
+
+<footer>
+  <a class="btn line" href="https://line.me/R/ti/p/@377xdnnj">遇到問題？加官方 LINE <span class="nw">客服（@377xdnnj）</span>直接發問</a>
+  <p class="note">此為範例頁，店名、數字皆為虛構。</p>
+</footer>
+</main>
+</body>
+</html>
